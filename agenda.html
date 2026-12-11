@@ -1,0 +1,48 @@
+<!doctype html><html lang="pt-PT"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agenda privada · Lume</title>
+<style>
+*{box-sizing:border-box}body{max-width:820px;margin:5vh auto;padding:18px;background:#fcf5ef;color:#502638;font:16px/1.5 system-ui}h1,h2{font:normal 38px Georgia}h2{font-size:26px}form,article{background:white;border:1px solid #e8d4cd;padding:20px;border-radius:20px;margin-bottom:12px}input,select,button{font:inherit;padding:10px;border:1px solid #dcbab9;border-radius:10px;background:white;color:inherit;max-width:100%}input,select{display:block;width:100%}button{background:#722940;color:white;cursor:pointer;margin:8px 0}article button{background:white;color:#722940}label{flex:1;min-width:145px}div{display:flex;flex-wrap:wrap;gap:12px}#msg{color:#982534}small{letter-spacing:2px}
+</style>
+<small>LUME · USO PRIVADO</small><h1>Agenda do estúdio</h1>
+<p>Regista aqui as marcações que confirmaste. Os dados ficam apenas neste navegador e podem perder-se ao limpar os dados locais. Usa só o primeiro nome ou as iniciais.</p>
+<form id="f"><div><label>Cliente<input id="name" required maxlength="45" pattern=".*\S.*"></label><label>Serviço<select id="service"></select></label></div><div><label>Dia<input type="date" id="day" required></label><label>Início<input type="time" id="time" required step="1800" min="10:00" max="18:00" value="10:00"></label></div><button>Guardar marcação</button> <button type="button" id="clear" hidden>Cancelar edição</button><p id="msg" role="status"></p></form>
+<h2>Marcações guardadas</h2><label>Filtrar por dia<input id="filter" type="date"></label><button id="all">Ver todas</button><section id="list"></section>
+<script>
+const services=[
+['Lifting de pestanas',60,30,'Curva as tuas pestanas naturais desde a raiz. Ideal se procuras um olhar mais aberto sem acrescentar extensões.'],
+['Extensão clássica',90,40,'Aplica-se uma extensão em cada pestana natural selecionada. Dá comprimento e definição com um efeito de máscara de pestanas.'],
+['Volume brasileiro',120,50,'Usam-se extensões em forma de Y para criar uma linha de pestanas mais preenchida. Escolhe este efeito se preferes maior destaque.'],
+['Verniz de gel',60,18,'Aplica-se cor sobre a unha natural em camadas finas, endurecidas sob uma lâmpada. Mantém o comprimento natural com um acabamento brilhante.'],
+['Unhas de gel',120,35,'O gel de construção permite modelar a forma e aumentar o comprimento. Podes escolher um formato oval, quadrado ou amendoado.'],
+['Manutenção de gel',90,25,'Para quem já usa gel. Corrige-se a zona de crescimento, ajusta-se o comprimento e renova-se a cor.']]
+
+const $=id=>document.getElementById(id),key='lume-bookings-1',clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+services.forEach(([s,d],i)=>$('service').add(new Option(s+' · '+d+' min',i)))
+let edit=null
+function read(){return JSON.parse(localStorage.getItem(key)||'[]')}
+function save(rows){localStorage.setItem(key,JSON.stringify(rows))}
+function reset(){edit=null;$('clear').hidden=true;$('f').reset();$('msg').textContent=''}
+function overlaps(a,b){return a.id!==b.id&&a.day===b.day&&a.start<b.end&&a.end>b.start}
+function error(){$('msg').textContent='Não foi possível aceder aos dados. Verifica as permissões de armazenamento do navegador.'}
+function render(){
+try{
+let rows=read().filter(r=>!$('filter').value||r.day===$('filter').value).sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start)
+$('list').textContent=rows.length?'':'Sem marcações.'
+for(let r of rows){
+let card=document.createElement('article'),title=document.createElement('b'),info=document.createElement('p'),change=document.createElement('button'),remove=document.createElement('button')
+title.textContent=r.day.split('-').reverse().join('/')+' · '+clock(r.start)+' – '+clock(r.end)
+info.textContent=r.name+' · '+services[r.s][0]
+change.textContent='Alterar';remove.textContent='Eliminar'
+change.onclick=()=>{edit=r.id;$('name').value=r.name;$('day').value=r.day;$('time').value=clock(r.start);$('service').value=r.s;$('clear').hidden=false;$('name').focus();$('msg').textContent='A editar esta marcação.'}
+remove.onclick=()=>{if(confirm('Eliminar esta marcação?'))try{save(read().filter(o=>o.id!==r.id));if(edit===r.id)reset();render()}catch{error()}}
+card.append(title,info,change,' ',remove);$('list').append(card)}
+}catch{error()}}
+$('f').onsubmit=e=>{
+e.preventDefault()
+let start=$('time').valueAsNumber/60000,s=+$('service').value,day=$('day').value,end=start+services[s][1]
+let r={start,end,s,day,name:$('name').value.trim(),id:edit??Date.now()}
+if(new Date(day).getUTCDay()<2||end>1140){$('msg').textContent='Escolhe um horário de terça a sábado, com fim até às 19h.';return}
+try{let rows=read()
+if(rows.some(o=>overlaps(r,o))){$('msg').textContent='Este horário coincide com outra marcação. Escolhe outra hora.';return}
+save([...rows.filter(o=>o.id!==edit),r]);reset();$('filter').value=day;render();$('msg').textContent='Marcação guardada neste dispositivo.'}catch{error()}}
+$('filter').onchange=render;$('all').onclick=()=>{$('filter').value='';render()};$('clear').onclick=reset;render()
+</script></html>
